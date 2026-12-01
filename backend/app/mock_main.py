@@ -30,6 +30,7 @@ from app.schemas import (
     HealthResponse,
     SourceReference,
 )
+from app.uploads import read_pdf_upload
 
 app = FastAPI(
     title="Research Paper Assistant API (MOCK)",
@@ -97,20 +98,7 @@ def health() -> HealthResponse:
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def upload_document(file: UploadFile = File(...)) -> DocumentResponse:
-    filename = file.filename or ""
-    if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PDF files are accepted.")
-
-    content = await file.read()
-    if not content:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Uploaded file is empty.")
-    if len(content) > config.MAX_UPLOAD_MB * 1024 * 1024:
-        raise HTTPException(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            f"File is larger than {config.MAX_UPLOAD_MB} MB.",
-        )
-    if not content.startswith(b"%PDF"):
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "File is not a valid PDF.")
+    filename, _ = await read_pdf_upload(file)
 
     document_id = f"doc_{uuid.uuid4().hex}"
     _documents[document_id] = {

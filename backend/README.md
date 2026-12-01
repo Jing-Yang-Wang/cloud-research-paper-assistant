@@ -10,7 +10,8 @@ Owner: Member A (Application & RAG). API contract: [`../docs/api-contract.md`](.
 | PDF extraction + chunking (`app/pdf_processing.py`) | done, tested |
 | Embeddings + ChromaDB + retrieval (`app/vector_store.py`) | done, tested (free local model) |
 | LLM answer with Gemini (`app/rag.py`) | done, tested with the real API (non-English questions translated for retrieval) |
-| Real API endpoints, S3 | not started |
+| Real backend API (`app/main.py`) | done, tested end-to-end with a real paper and Gemini |
+| S3 storage for uploaded PDFs | not started (PDFs saved under `data/uploads` for now) |
 
 Pipeline design and test log: [`../docs/rag-pipeline.md`](../docs/rag-pipeline.md).
 
@@ -25,15 +26,18 @@ pip install -r requirements.txt
 cp .env.example .env   # then edit; never commit .env
 ```
 
-## Run the mock backend
+## Run
 
 From the `backend/` folder:
 
 ```bash
-uvicorn app.mock_main:app --reload --port 8000
+uvicorn app.main:app --port 8000            # REAL backend (needs LLM_API_KEY in .env for /api/ask)
+uvicorn app.mock_main:app --reload --port 8000   # MOCK backend (fake data, no key needed)
 ```
 
-Open http://localhost:8000/docs for the Swagger UI.
+Open http://localhost:8000/docs for the Swagger UI. The real backend keeps its data in
+`backend/data/` (SQLite document records, ChromaDB, uploaded PDFs, embedding model).
+The first upload after start-up is slower because the embedding model is loaded.
 
 ## Tests
 
@@ -48,7 +52,11 @@ backend/
   app/
     config.py      settings from environment / .env
     schemas.py     request/response models = API contract (shared by mock and real backend)
+    main.py        REAL backend: API endpoints + background PDF processing
     mock_main.py   MOCK backend for frontend development
+    uploads.py     upload validation (shared by both backends)
+    documents.py   document records (status, counts, errors) in SQLite
+    storage.py     storage of the original PDFs (local folder; S3 next)
     pdf_processing.py  PDF text extraction (per page) and chunking
     vector_store.py    local embeddings + ChromaDB storage + retrieval
     rag.py             prompt + Gemini call -> answer with source references

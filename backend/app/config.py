@@ -20,6 +20,10 @@ _BACKEND_DIR = Path(__file__).resolve().parent.parent
 CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", str(_BACKEND_DIR / "data" / "chroma"))
 EMBEDDING_MODEL_DIR = os.getenv("EMBEDDING_MODEL_DIR", str(_BACKEND_DIR / "data" / "models"))
 
+# Document records (SQLite file) and uploaded PDFs when S3 is not configured.
+DOCUMENTS_DB_PATH = os.getenv("DOCUMENTS_DB_PATH", str(_BACKEND_DIR / "data" / "documents.db"))
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", str(_BACKEND_DIR / "data" / "uploads"))
+
 # LLM (Google Gemini API). The key lives only in backend/.env or the server environment.
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
