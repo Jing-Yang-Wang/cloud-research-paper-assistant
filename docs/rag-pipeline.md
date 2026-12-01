@@ -134,6 +134,7 @@ not enough for the demo, try a stronger embedding model (trade-off table above).
 | 2026-12-01 | unit tests after model fallback + timeouts | 44 passed |
 | 2026-12-01 | unit tests after question translation | 47 passed |
 | 2026-12-01 | real backend API tests (`test_main_api.py`: real PDF processing + embeddings, fake LLM) | 59 passed in total |
+| 2026-12-01 | memory of the real backend process (psutil, sampled every 50 ms; Windows laptop) | 158 MB idle after start; peak 784 MB while processing the 10-page paper (7.9 s); 777 MB while answering. -> deployment needs about 2 GB RAM (see docs/backend-deployment.md) |
 | 2026-12-01 | S3 storage tests with moto (simulated S3, us-east-2, fake credentials) | 66 passed in total: save/load, AES256 encryption + content type, missing bucket/object errors, upload through the API lands in S3, S3 failure -> document `failed` |
 | 2026-12-01 | real backend started with uvicorn, driven over HTTP like the frontend, same 10-page paper | upload -> `ready` in 8.0 s (71 chunks, includes first model load); English question 1.1 s, Chinese question 1.7 s, both HTTP 200 with correct cited answers and `mock: false` |
 | 2026-12-01 | end-to-end with real Gemini API, same paper, 6 questions (final config: flash-lite) | all answered in 0.5–1.2 s; quality judged against the paper text below |
