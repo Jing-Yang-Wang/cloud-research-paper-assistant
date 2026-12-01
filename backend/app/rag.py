@@ -26,6 +26,11 @@ Rules:
 
 NO_SOURCES_ANSWER = "No relevant text was found in this document for the question."
 
+TRANSLATE_INSTRUCTION = """\
+Translate the user's question about a scientific paper into English.
+Keep technical terms, names and abbreviations unchanged.
+Output only the English question, nothing else."""
+
 
 class LLMError(Exception):
     """The LLM call failed (invalid key, rate limit, network, blocked response, ...)."""
@@ -39,6 +44,16 @@ class LLM(Protocol):
 class RAGAnswer:
     answer: str
     sources: list[SearchResult]
+    search_query: str  # text used for retrieval (English translation for non-English questions)
+
+
+def needs_translation(question: str) -> bool:
+    """True if the question contains non-English letters (e.g. Chinese).
+
+    The local embedding model only understands English, so such questions are
+    translated before retrieval (see docs/rag-pipeline.md, known limitations).
+    """
+    return any(ch.isalpha() and not ch.isascii() for ch in question)
 
 
 def build_prompt(question: str, sources: list[SearchResult]) -> str:
@@ -50,11 +65,16 @@ def build_prompt(question: str, sources: list[SearchResult]) -> str:
 
 def answer_question(store: VectorStore, llm: LLM, document_id: str,
                     question: str, top_k: int = 4) -> RAGAnswer:
-    sources = store.search(document_id, question, top_k=top_k)
+    search_query = question
+    if needs_translation(question):
+        search_query = llm.generate(TRANSLATE_INSTRUCTION, question)
+
+    sources = store.search(document_id, search_query, top_k=top_k)
     if not sources:
-        return RAGAnswer(answer=NO_SOURCES_ANSWER, sources=[])
+        return RAGAnswer(answer=NO_SOURCES_ANSWER, sources=[], search_query=search_query)
+    # the ORIGINAL question goes to the LLM, so it answers in the user's language
     answer = llm.generate(SYSTEM_INSTRUCTION, build_prompt(question, sources))
-    return RAGAnswer(answer=answer, sources=sources)
+    return RAGAnswer(answer=answer, sources=sources, search_query=search_query)
 
 
 class GeminiLLM:
@@ -140,5 +160,7 @@ if __name__ == "__main__":
         start = time.time()
         result = answer_question(store, llm, "doc_local", q)
         print(f"\nQ: {q}   ({time.time() - start:.1f} s, answered by {llm.last_model})")
+        if result.search_query != q:
+            print(f"searched with: {result.search_query}")
         print(f"A: {result.answer}")
         print("sources: " + ", ".join(f"p.{s.page} ({s.score:.2f})" for s in result.sources))

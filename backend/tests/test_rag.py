@@ -8,10 +8,12 @@ from google.genai import errors
 from app.rag import (
     NO_SOURCES_ANSWER,
     SYSTEM_INSTRUCTION,
+    TRANSLATE_INSTRUCTION,
     GeminiLLM,
     LLMError,
     answer_question,
     build_prompt,
+    needs_translation,
 )
 from app.vector_store import SearchResult
 
@@ -64,6 +66,39 @@ def test_answer_question_returns_llm_answer_and_retrieved_sources():
     system, prompt = llm.calls[0]
     assert system == SYSTEM_INSTRUCTION
     assert "eight GPUs" in prompt
+
+
+class TranslatingFakeLLM(FakeLLM):
+    def generate(self, system_instruction, prompt):
+        self.calls.append((system_instruction, prompt))
+        if system_instruction == TRANSLATE_INSTRUCTION:
+            return "Why does OMPL not include collision checking?"
+        return "因为 OMPL 不表示机器人和工作空间 [p. 4]。"
+
+
+def test_needs_translation():
+    assert needs_translation("OMPL 为什么不包含碰撞检测？")
+    assert not needs_translation("Why does OMPL not include collision checking? (v1.0, 50%)")
+
+
+def test_non_english_question_is_translated_for_retrieval_only():
+    store, llm = FakeStore(SOURCES), TranslatingFakeLLM()
+    result = answer_question(store, llm, "d", "OMPL 为什么不包含碰撞检测？")
+
+    # retrieval uses the English translation
+    assert store.calls[0][1] == "Why does OMPL not include collision checking?"
+    assert result.search_query == "Why does OMPL not include collision checking?"
+    # the answer prompt keeps the original question, so the answer is in Chinese
+    assert llm.calls[0][0] == TRANSLATE_INSTRUCTION
+    assert llm.calls[1][1].endswith("Question: OMPL 为什么不包含碰撞检测？")
+    assert result.answer.startswith("因为")
+
+
+def test_english_question_is_not_translated():
+    store, llm = FakeStore(SOURCES), FakeLLM()
+    result = answer_question(store, llm, "d", "How was the model trained?")
+    assert len(llm.calls) == 1  # only the answer call
+    assert result.search_query == "How was the model trained?"
 
 
 def test_no_sources_skips_llm():

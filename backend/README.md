@@ -9,7 +9,7 @@ Owner: Member A (Application & RAG). API contract: [`../docs/api-contract.md`](.
 | Mock backend (`app/mock_main.py`) | done — **fake data only** |
 | PDF extraction + chunking (`app/pdf_processing.py`) | done, tested |
 | Embeddings + ChromaDB + retrieval (`app/vector_store.py`) | done, tested (free local model) |
-| LLM answer with Gemini (`app/rag.py`) | done, tested with the real API (English questions only, see docs) |
+| LLM answer with Gemini (`app/rag.py`) | done, tested with the real API (non-English questions translated for retrieval) |
 | Real API endpoints, S3 | not started |
 
 Pipeline design and test log: [`../docs/rag-pipeline.md`](../docs/rag-pipeline.md).

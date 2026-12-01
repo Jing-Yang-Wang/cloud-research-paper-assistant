@@ -90,6 +90,7 @@ Switching later only means passing a different `embedding_function` to `VectorSt
   question) are disabled and each request times out after `LLM_TIMEOUT_SECONDS` (30 s),
   so the worst case is about one minute instead of several.
 - `answer_question(store, llm, document_id, question, top_k=4)`:
+  0. non-English question -> translated to English for retrieval (see test log);
   1. `store.search()` gets the top-k chunks of this document;
   2. no chunks -> fixed "no relevant text" answer, the LLM is not called;
   3. otherwise the chunks are put in the prompt as `[Excerpt i | page p]` blocks;
@@ -131,6 +132,7 @@ to the LLM (default `top_k = 4`) and let it pick the relevant ones. If quality i
 not enough for the demo, try a stronger embedding model (trade-off table above).
 
 | 2026-12-01 | unit tests after model fallback + timeouts | 44 passed |
+| 2026-12-01 | unit tests after question translation | 47 passed |
 | 2026-12-01 | end-to-end with real Gemini API, same paper, 6 questions (final config: flash-lite) | all answered in 0.5–1.2 s; quality judged against the paper text below |
 
 End-to-end answers (real Gemini API, `gemini-3.5-flash-lite`, top 4 chunks), judged by
@@ -145,10 +147,18 @@ checking the paper text:
 | What accuracy on ImageNet? (not in the paper) | "the provided excerpts do not contain this information" | correct refusal, no hallucination |
 | OMPL 为什么不包含碰撞检测？(Chinese) | answered in Chinese, but claimed the paper does **not** say OMPL lacks collision checking | **wrong**: p.4 says OMPL "does not include a collision checker". Cause: retrieval failure — the English-only embedding model scores the Chinese question 0.13–0.15 against all chunks; the same question in English retrieves pp. 5 and 4 (score 0.67) |
 
-**Known limitation: questions must be in English.** all-MiniLM-L6-v2 is an English
-model, so non-English questions retrieve wrong chunks. Possible fixes: translate the
-question to English with the LLM before retrieval (one extra ~1 s call), or a
-multilingual embedding model (larger download).
+**Non-English questions (fixed).** all-MiniLM-L6-v2 is an English model, so
+non-English questions retrieved wrong chunks (above). Fix in `answer_question`: if the
+question contains non-English letters (`needs_translation`), the LLM first translates it
+to English; the English text is used **only for retrieval**, and the original question
+is sent with the excerpts so the answer is in the user's language. Cost: one extra LLM
+call (~1 s) for non-English questions only. Alternative not chosen: a multilingual
+embedding model (bigger download and memory, all documents would need re-indexing).
+
+| question (after fix) | searched with | result |
+|---|---|---|
+| OMPL 为什么不包含碰撞检测？ | Why doesn't OMPL include collision detection? | **correct** now, in Chinese: minimalist design, collision checking left to the user / physics engine [p. 5]; 2.3 s |
+| OMPL 支持哪些规划算法？ | What planning algorithms does OMPL support? | partly: retrieved pp. 5, 4, 7 but not the algorithm list on p. 1, so the answer honestly says the names are not all in the excerpts; 1.8 s (retrieval ranking limitation, same as for English) |
 
 Known limitation seen on the real paper: decorative drop caps are extracted as a
 separate letter (`R OBOTIC`), and LaTeX accents may appear as separate characters
