@@ -1,0 +1,62 @@
+# RAG Pipeline (backend)
+
+Owner: Member A. This file records how the backend turns a PDF into answers,
+the design choices, and real test runs.
+
+```
+PDF upload
+  -> 1. extract text per page        (app/pdf_processing.py: extract_pages)   DONE
+  -> 2. split pages into chunks      (app/pdf_processing.py: chunk_pages)     DONE
+  -> 3. embed chunks                                                         TODO
+  -> 4. store vectors in ChromaDB                                            TODO
+  -> 5. retrieve top-k chunks for a question                                 TODO
+  -> 6. LLM answers from the chunks, return answer + sources (page, text)    TODO
+```
+
+## 1. Text extraction — `extract_pages(pdf_bytes)`
+
+- Library: PyMuPDF (`page.get_text("text")`), fast and pure-pip (no system packages).
+- Cleaning (`clean_text`):
+  - Unicode NFKC: LaTeX ligatures such as `ﬁ` become `fi`, otherwise a search for
+    "significant" would not match `signiﬁcant`.
+  - Words hyphenated at a line end are re-joined (`embed-\nding` -> `embedding`).
+  - All whitespace collapsed to single spaces.
+- Page numbers are **1-based** and match the page numbers of the PDF viewer.
+- Pages with fewer than 20 characters (blank pages, a lone page number) are skipped.
+- Errors (`PDFProcessingError`) -> document status `failed` with a readable reason:
+  invalid PDF, password protected, or no extractable text (scanned PDF; OCR not supported).
+
+## 2. Chunking — `chunk_pages(pages, document_id)`
+
+| parameter    | value          | why |
+|--------------|----------------|-----|
+| `chunk_size` | 1000 characters (~200 words) | big enough for a full idea, small enough for precise retrieval |
+| `overlap`    | 200 characters | a sentence cut at a boundary still appears whole in a neighbour chunk |
+
+- Chunks are cut at word boundaries (a word is never split).
+- **Chunks never cross pages.** Trade-off: a paragraph spanning two pages is split in
+  two, but every chunk has exactly one correct page number for the source reference.
+- `chunk_id = <document_id>_p<page>_c<index>`, e.g. `doc_3f2a..._p3_c12` (index counts
+  chunks in the whole document, so ids are unique).
+- Chunk text is copied from the page unchanged (after cleaning) — the source text
+  shown to the user is the paper's real text.
+
+Alternatives considered: fixed token windows (needs a tokenizer for the chosen
+embedding model), sentence/section-aware splitting (more complex, PDF section
+detection is unreliable). Character windows on word boundaries are simple and
+good enough for this project.
+
+## Test log
+
+Unit tests: `backend/tests/test_pdf_processing.py` (PDFs generated in the test with PyMuPDF).
+
+| date       | input | result |
+|------------|-------|--------|
+| 2026-12-01 | unit tests (`python -m pytest`) | 22 passed (12 PDF processing + 10 mock API) |
+| 2026-12-01 | real paper: *The Open Motion Planning Library*, IEEE RAM 2012, 10 pages | 10 pages with text, 71 chunks, chunk length min/avg/max = 280/935/1000 chars, 0.3 s on a laptop CPU; all ligatures normalised |
+
+Known limitation seen on the real paper: decorative drop caps are extracted as a
+separate letter (`R OBOTIC`), and LaTeX accents may appear as separate characters
+(`S¸ucan`). Rare, and has little effect on retrieval, so not handled.
+
+Reproduce: `python -m app.pdf_processing path/to/paper.pdf` (from `backend/`).

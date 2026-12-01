@@ -7,7 +7,10 @@ Owner: Member A (Application & RAG). API contract: [`../docs/api-contract.md`](.
 | part                        | state                    |
 |-----------------------------|--------------------------|
 | Mock backend (`app/mock_main.py`) | done — **fake data only** |
-| Real RAG backend            | not started              |
+| PDF extraction + chunking (`app/pdf_processing.py`) | done, tested |
+| Embeddings, vector store, retrieval, LLM answer | not started |
+
+Pipeline design and test log: [`../docs/rag-pipeline.md`](../docs/rag-pipeline.md).
 
 ## Setup (Python 3.11)
 
@@ -44,5 +47,6 @@ backend/
     config.py      settings from environment / .env
     schemas.py     request/response models = API contract (shared by mock and real backend)
     mock_main.py   MOCK backend for frontend development
+    pdf_processing.py  PDF text extraction (per page) and chunking
   tests/           pytest tests
 ```
