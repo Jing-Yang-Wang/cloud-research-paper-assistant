@@ -1,0 +1,13 @@
+# Python 3.11
+# --- API (used by mock backend now) ---
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+
+# --- Testing ---
+pytest==9.2.0
+httpx==0.29.0
+
+# --- Real RAG backend (to be added in the next phase, not installed yet) ---
+# pymupdf, chromadb, boto3, <embedding/LLM API SDK>

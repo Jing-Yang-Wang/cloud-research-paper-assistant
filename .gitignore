@@ -218,3 +218,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project specific (backend) ---
+# Local secrets: only .env.example is committed
+.env.*
+!.env.example
+# Local runtime data: vector store, uploaded PDFs
+backend/data/
+chroma_db/
+uploads/
