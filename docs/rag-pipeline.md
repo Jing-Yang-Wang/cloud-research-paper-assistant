@@ -7,9 +7,9 @@ the design choices, and real test runs.
 PDF upload
   -> 1. extract text per page        (app/pdf_processing.py: extract_pages)   DONE
   -> 2. split pages into chunks      (app/pdf_processing.py: chunk_pages)     DONE
-  -> 3. embed chunks                                                         TODO
-  -> 4. store vectors in ChromaDB                                            TODO
-  -> 5. retrieve top-k chunks for a question                                 TODO
+  -> 3. embed chunks                 (app/vector_store.py: add_chunks)        DONE
+  -> 4. store vectors in ChromaDB    (app/vector_store.py: add_chunks)        DONE
+  -> 5. retrieve top-k chunks        (app/vector_store.py: search)            DONE
   -> 6. LLM answers from the chunks, return answer + sources (page, text)    TODO
 ```
 
@@ -46,6 +46,33 @@ embedding model), sentence/section-aware splitting (more complex, PDF section
 detection is unreliable). Character windows on word boundaries are simple and
 good enough for this project.
 
+## 3–5. Embeddings, vector store, retrieval — `app/vector_store.py`
+
+**Embedding model:** ChromaDB's built-in `all-MiniLM-L6-v2` (sentence-transformers,
+384-dim vectors), run locally on CPU with onnxruntime.
+
+| option | cost | pros | cons |
+|---|---|---|---|
+| **local MiniLM (chosen)** | free | no API key, no network call per request, data stays on our server | small model (22M parameters), weaker ranking; ~80 MB model + onnxruntime on the server |
+| external embedding API (OpenAI, Gemini, ...) | paid or rate-limited free tier | better quality | API key to manage, network latency, cost per document |
+
+Switching later only means passing a different `embedding_function` to `VectorStore`
+(and re-indexing documents, since vectors of different models are not compatible).
+
+- The model files are downloaded once (SHA256-checked by Chroma) into
+  `EMBEDDING_MODEL_DIR` (default `backend/data/models`, git-ignored), not `~/.cache`.
+- **ChromaDB** `PersistentClient`, stored on local disk in `CHROMA_PERSIST_DIR`
+  (default `backend/data/chroma`, git-ignored). Anonymous telemetry turned off.
+  The server needs a persistent disk (EC2 EBS), which is why Lambda is not suitable.
+- One collection `paper_chunks`, cosine distance. Each chunk stores metadata
+  `{document_id, page}`.
+- `add_chunks(document_id, chunks)`: embeds and stores in batches of 64; re-adding a
+  document replaces its old chunks.
+- `search(document_id, question, top_k)`: embeds the question and returns the
+  `top_k` most similar chunks **of that document only** (`where` filter), with
+  `score = 1 - cosine distance` (higher = more relevant), sorted descending.
+- `delete_document(document_id)`: removes all chunks of a document.
+
 ## Test log
 
 Unit tests: `backend/tests/test_pdf_processing.py` (PDFs generated in the test with PyMuPDF).
@@ -53,10 +80,33 @@ Unit tests: `backend/tests/test_pdf_processing.py` (PDFs generated in the test w
 | date       | input | result |
 |------------|-------|--------|
 | 2026-12-01 | unit tests (`python -m pytest`) | 22 passed (12 PDF processing + 10 mock API) |
+| 2026-12-01 | unit tests after adding vector store | 30 passed (+8 vector store) |
 | 2026-12-01 | real paper: *The Open Motion Planning Library*, IEEE RAM 2012, 10 pages | 10 pages with text, 71 chunks, chunk length min/avg/max = 280/935/1000 chars, 0.3 s on a laptop CPU; all ligatures normalised |
+
+| 2026-12-01 | unit tests for vector store (real MiniLM model) | 8 passed: relevant chunk ranked first, per-document filter, replace, delete, persistence |
+| 2026-12-01 | same real paper, indexing + 4 questions, top 3 chunks each | indexing 71 chunks: 1.5 s; each search ~20 ms (laptop CPU, i5-13500H). Quality judged by checking which pages really contain the answer — see below |
+
+Retrieval quality on the real paper (top 3 per question, judged manually):
+
+| question | top-3 pages | judgement |
+|---|---|---|
+| Which planning algorithms are implemented in the library? | 1, 7, 3 | good: #1 is the algorithm list (p.1), #2 the "Planning Algorithms" subsection (p.7) |
+| How is OMPL integrated with ROS? | 2, 9, 8 | partly: #2 and #3 are the ROS-interface text (pp. 8–9), #1 is off-topic |
+| What is OMPL? | 4, 4, 7 | partly: #2 is the conceptual overview (p.4), #1 is off-topic |
+| How is OMPL used for teaching? | 4, 2, 7 | poor: teaching is only mentioned on p.1, not retrieved |
+
+Takeaway: relevant text is usually in the top 3 but not always ranked first —
+an expected limitation of the small free model. Mitigation: pass the top 4 chunks
+to the LLM (default `top_k = 4`) and let it pick the relevant ones. If quality is
+not enough for the demo, try a stronger embedding model (trade-off table above).
 
 Known limitation seen on the real paper: decorative drop caps are extracted as a
 separate letter (`R OBOTIC`), and LaTeX accents may appear as separate characters
 (`S¸ucan`). Rare, and has little effect on retrieval, so not handled.
 
-Reproduce: `python -m app.pdf_processing path/to/paper.pdf` (from `backend/`).
+Reproduce (from `backend/`):
+
+```bash
+python -m app.pdf_processing path/to/paper.pdf
+python -m app.vector_store path/to/paper.pdf "What is OMPL?" "How is OMPL integrated with ROS?"
+```

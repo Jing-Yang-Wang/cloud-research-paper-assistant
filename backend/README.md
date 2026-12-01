@@ -8,7 +8,8 @@ Owner: Member A (Application & RAG). API contract: [`../docs/api-contract.md`](.
 |-----------------------------|--------------------------|
 | Mock backend (`app/mock_main.py`) | done — **fake data only** |
 | PDF extraction + chunking (`app/pdf_processing.py`) | done, tested |
-| Embeddings, vector store, retrieval, LLM answer | not started |
+| Embeddings + ChromaDB + retrieval (`app/vector_store.py`) | done, tested (free local model) |
+| LLM answer, real API endpoints, S3 | not started |
 
 Pipeline design and test log: [`../docs/rag-pipeline.md`](../docs/rag-pipeline.md).
 
@@ -48,5 +49,7 @@ backend/
     schemas.py     request/response models = API contract (shared by mock and real backend)
     mock_main.py   MOCK backend for frontend development
     pdf_processing.py  PDF text extraction (per page) and chunking
+    vector_store.py    local embeddings + ChromaDB storage + retrieval
+  data/            (git-ignored) ChromaDB files and the downloaded embedding model
   tests/           pytest tests
 ```
