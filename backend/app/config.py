@@ -22,7 +22,10 @@ EMBEDDING_MODEL_DIR = os.getenv("EMBEDDING_MODEL_DIR", str(_BACKEND_DIR / "data"
 
 # LLM (Google Gemini API). The key lives only in backend/.env or the server environment.
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.5-flash")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
+# Used when LLM_MODEL is unavailable, overloaded or times out. Empty = no fallback.
+LLM_FALLBACK_MODEL = os.getenv("LLM_FALLBACK_MODEL", "gemini-3.5-flash")
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 
 # Mock only: seconds a document stays "processing" before it becomes "ready".

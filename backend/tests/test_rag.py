@@ -79,8 +79,9 @@ def test_gemini_requires_api_key():
         GeminiLLM(api_key="")
 
 
-def make_gemini(fake_generate):
-    llm = GeminiLLM(api_key="test-key-not-real")  # creating the client makes no network call
+def make_gemini(fake_generate, model="main-model", fallback_model="backup-model"):
+    # creating the client makes no network call
+    llm = GeminiLLM(api_key="test-key-not-real", model=model, fallback_model=fallback_model)
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
     return llm
 
@@ -111,6 +112,68 @@ def test_gemini_other_api_error():
 
     with pytest.raises(LLMError, match="API key not valid"):
         make_gemini(fake_generate).generate("S", "P")
+
+
+def overloaded(model):
+    return errors.ServerError(503, {"error": {"message": f"{model} busy", "status": "UNAVAILABLE"}})
+
+
+def test_gemini_uses_fallback_model_when_main_is_overloaded():
+    tried = []
+
+    def fake_generate(model, contents, config):
+        tried.append(model)
+        if model == "main-model":
+            raise overloaded(model)
+        return SimpleNamespace(text="fallback answer")
+
+    llm = make_gemini(fake_generate)
+    assert llm.generate("S", "P") == "fallback answer"
+    assert tried == ["main-model", "backup-model"]
+    assert llm.last_model == "backup-model"
+
+
+def test_gemini_timeout_also_uses_fallback():
+    def fake_generate(model, contents, config):
+        if model == "main-model":
+            raise errors.ServerError(504, {"error": {"message": "Deadline expired", "status": "DEADLINE_EXCEEDED"}})
+        return SimpleNamespace(text="ok")
+
+    llm = make_gemini(fake_generate)
+    assert llm.generate("S", "P") == "ok"
+    assert llm.last_model == "backup-model"
+
+
+def test_gemini_both_models_overloaded():
+    def fake_generate(model, contents, config):
+        raise overloaded(model)
+
+    with pytest.raises(LLMError, match="overloaded"):
+        make_gemini(fake_generate).generate("S", "P")
+
+
+def test_gemini_no_fallback_for_other_errors():
+    tried = []
+
+    def fake_generate(model, contents, config):
+        tried.append(model)
+        raise errors.ClientError(400, {"error": {"message": "bad request", "status": "INVALID_ARGUMENT"}})
+
+    with pytest.raises(LLMError, match="bad request"):
+        make_gemini(fake_generate).generate("S", "P")
+    assert tried == ["main-model"]
+
+
+def test_gemini_without_fallback_model():
+    tried = []
+
+    def fake_generate(model, contents, config):
+        tried.append(model)
+        raise overloaded(model)
+
+    with pytest.raises(LLMError, match="overloaded"):
+        make_gemini(fake_generate, fallback_model="").generate("S", "P")
+    assert tried == ["main-model"]
 
 
 def test_gemini_empty_response():

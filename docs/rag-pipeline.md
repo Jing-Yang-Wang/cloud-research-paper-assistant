@@ -10,7 +10,7 @@ PDF upload
   -> 3. embed chunks                 (app/vector_store.py: add_chunks)        DONE
   -> 4. store vectors in ChromaDB    (app/vector_store.py: add_chunks)        DONE
   -> 5. retrieve top-k chunks        (app/vector_store.py: search)            DONE
-  -> 6. LLM answers from the chunks  (app/rag.py: answer_question)          CODE DONE, real API test pending
+  -> 6. LLM answers from the chunks  (app/rag.py: answer_question)          DONE (tested with real Gemini API)
         return answer + sources (page, text)
 ```
 
@@ -76,10 +76,19 @@ Switching later only means passing a different `embedding_function` to `VectorSt
 
 ## 6. Answer generation — `app/rag.py`
 
-- LLM: **Google Gemini API** (free tier) through the official `google-genai` SDK.
-  Model set by `LLM_MODEL` (default `gemini-2.5-flash`), temperature 0.2 (factual answers).
-  Note: on the free tier Google may use prompts to improve its products, so do not
-  upload confidential papers.
+- LLM: **Google Gemini API** (free tier) through the official `google-genai` SDK,
+  temperature 0.2 (factual answers). Note: on the free tier Google may use prompts to
+  improve its products, so do not upload confidential papers.
+- Model choice (found by real testing on 2026-12-01, see test log):
+  - `gemini-2.5-flash` -> 404 "no longer available to new users";
+  - `gemini-3.8-flash` (Google's suggestion) -> 503 overloaded, then 504 timeout;
+  - `gemini-3.5-flash` -> worked once, then timed out repeatedly (>60 s);
+  - **`gemini-3.5-flash-lite` -> ~1 s per answer, good quality. Chosen as `LLM_MODEL`**,
+    with `gemini-3.5-flash` as `LLM_FALLBACK_MODEL`.
+- Reliability: on HTTP 404/500/503/504 the request is retried once with the fallback
+  model. The SDK's own retries (5 attempts with exponential back-off, minutes per
+  question) are disabled and each request times out after `LLM_TIMEOUT_SECONDS` (30 s),
+  so the worst case is about one minute instead of several.
 - `answer_question(store, llm, document_id, question, top_k=4)`:
   1. `store.search()` gets the top-k chunks of this document;
   2. no chunks -> fixed "no relevant text" answer, the LLM is not called;
@@ -121,6 +130,26 @@ an expected limitation of the small free model. Mitigation: pass the top 4 chunk
 to the LLM (default `top_k = 4`) and let it pick the relevant ones. If quality is
 not enough for the demo, try a stronger embedding model (trade-off table above).
 
+| 2026-12-01 | unit tests after model fallback + timeouts | 44 passed |
+| 2026-12-01 | end-to-end with real Gemini API, same paper, 6 questions (final config: flash-lite) | all answered in 0.5–1.2 s; quality judged against the paper text below |
+
+End-to-end answers (real Gemini API, `gemini-3.5-flash-lite`, top 4 chunks), judged by
+checking the paper text:
+
+| question | answer (summary) | judgement |
+|---|---|---|
+| Which planning algorithms are implemented? | PRM, RRT, KPIECE, with pages 1 and 7 | correct and cited; only lists names present in the excerpts |
+| How is OMPL integrated with ROS? | ROS interface implementing OMPL base classes, URDF, constraints, attached objects; pp. 2, 8, 9 | correct, detailed, cited |
+| What is OMPL? | sampling-based motion planning library, C++, thread-safe, minimal deps; pp. 2, 4 | correct, cited |
+| How is OMPL used for teaching? | clarity of concepts for students, OMPL.app GUI for robotics classes; pp. 2, 4, 7 | correct (better than retrieval alone suggested: the LLM used the relevant parts of the 4 chunks) |
+| What accuracy on ImageNet? (not in the paper) | "the provided excerpts do not contain this information" | correct refusal, no hallucination |
+| OMPL 为什么不包含碰撞检测？(Chinese) | answered in Chinese, but claimed the paper does **not** say OMPL lacks collision checking | **wrong**: p.4 says OMPL "does not include a collision checker". Cause: retrieval failure — the English-only embedding model scores the Chinese question 0.13–0.15 against all chunks; the same question in English retrieves pp. 5 and 4 (score 0.67) |
+
+**Known limitation: questions must be in English.** all-MiniLM-L6-v2 is an English
+model, so non-English questions retrieve wrong chunks. Possible fixes: translate the
+question to English with the LLM before retrieval (one extra ~1 s call), or a
+multilingual embedding model (larger download).
+
 Known limitation seen on the real paper: decorative drop caps are extracted as a
 separate letter (`R OBOTIC`), and LaTeX accents may appear as separate characters
 (`S¸ucan`). Rare, and has little effect on retrieval, so not handled.
@@ -130,4 +159,5 @@ Reproduce (from `backend/`):
 ```bash
 python -m app.pdf_processing path/to/paper.pdf
 python -m app.vector_store path/to/paper.pdf "What is OMPL?" "How is OMPL integrated with ROS?"
+python -m app.rag path/to/paper.pdf "What is OMPL?"      # needs LLM_API_KEY in backend/.env
 ```

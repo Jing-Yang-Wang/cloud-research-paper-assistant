@@ -58,41 +58,68 @@ def answer_question(store: VectorStore, llm: LLM, document_id: str,
 
 
 class GeminiLLM:
-    """LLM implementation using the Google Gen AI SDK (Gemini API)."""
+    """LLM implementation using the Google Gen AI SDK (Gemini API).
+
+    Free-tier models are sometimes retired for new users (HTTP 404), fail on the
+    server (500), are overloaded (503) or time out (504). On those errors the
+    request is retried once with the fallback model. `last_model` records which
+    model produced the last answer.
+    """
+
+    FALLBACK_CODES = {404, 500, 503, 504}
 
     def __init__(self, api_key: str = config.LLM_API_KEY, model: str = config.LLM_MODEL,
+                 fallback_model: str = config.LLM_FALLBACK_MODEL,
                  temperature: float = config.LLM_TEMPERATURE):
         if not api_key:
             raise LLMError("LLM_API_KEY is not set (put it in backend/.env).")
         from google import genai  # imported here so tests without the SDK still run
+        from google.genai import types
 
-        self._client = genai.Client(api_key=api_key)
-        self._model = model
+        # The SDK by default retries 5 times with exponential back-off (minutes per
+        # question when a model is overloaded). Disable that: switching to the fallback
+        # model is our single retry, so the worst case is about 2 x LLM_TIMEOUT_SECONDS.
+        self._client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=int(config.LLM_TIMEOUT_SECONDS * 1000),  # ms per request
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
+        self._models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])
         self._temperature = temperature
+        self.last_model: str | None = None
 
     def generate(self, system_instruction: str, prompt: str) -> str:
         from google.genai import errors, types
 
-        try:
-            response = self._client.models.generate_content(
-                model=self._model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=self._temperature,
-                ),
-            )
-        except errors.APIError as exc:
-            if exc.code == 429:
-                raise LLMError("LLM rate limit reached, please try again in a minute.") from exc
-            raise LLMError(f"LLM request failed ({exc.code}): {exc.message}") from exc
-        except Exception as exc:  # network errors etc.
-            raise LLMError(f"LLM request failed: {exc}") from exc
+        for i, model in enumerate(self._models):
+            is_last = i == len(self._models) - 1
+            try:
+                response = self._client.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        temperature=self._temperature,
+                    ),
+                )
+            except errors.APIError as exc:
+                if exc.code in self.FALLBACK_CODES and not is_last:
+                    continue  # try the fallback model
+                if exc.code == 429:
+                    raise LLMError("LLM rate limit reached, please try again in a minute.") from exc
+                if exc.code in (503, 504):
+                    raise LLMError("LLM is overloaded right now, please try again later.") from exc
+                raise LLMError(f"LLM request failed ({exc.code}): {exc.message}") from exc
+            except Exception as exc:  # network errors etc.
+                raise LLMError(f"LLM request failed: {exc}") from exc
 
-        text = (response.text or "").strip()
-        if not text:
-            raise LLMError("LLM returned an empty response (it may have been blocked).")
-        return text
+            text = (response.text or "").strip()
+            if not text:
+                raise LLMError("LLM returned an empty response (it may have been blocked).")
+            self.last_model = model
+            return text
 
 
 if __name__ == "__main__":
@@ -108,10 +135,10 @@ if __name__ == "__main__":
     with open(pdf_path, "rb") as f:
         store.add_chunks("doc_local", chunk_pages(extract_pages(f.read()), "doc_local"))
     llm = GeminiLLM()
-    print(f"model: {config.LLM_MODEL}")
+    print(f"model: {config.LLM_MODEL} (fallback: {config.LLM_FALLBACK_MODEL or 'none'})")
     for q in questions:
         start = time.time()
         result = answer_question(store, llm, "doc_local", q)
-        print(f"\nQ: {q}   ({time.time() - start:.1f} s)")
+        print(f"\nQ: {q}   ({time.time() - start:.1f} s, answered by {llm.last_model})")
         print(f"A: {result.answer}")
         print("sources: " + ", ".join(f"p.{s.page} ({s.score:.2f})" for s in result.sources))
