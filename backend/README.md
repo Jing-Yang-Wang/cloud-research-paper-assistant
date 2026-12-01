@@ -11,7 +11,7 @@ Owner: Member A (Application & RAG). API contract: [`../docs/api-contract.md`](.
 | Embeddings + ChromaDB + retrieval (`app/vector_store.py`) | done, tested (free local model) |
 | LLM answer with Gemini (`app/rag.py`) | done, tested with the real API (non-English questions translated for retrieval) |
 | Real backend API (`app/main.py`) | done, tested end-to-end with a real paper and Gemini |
-| S3 storage for uploaded PDFs | not started (PDFs saved under `data/uploads` for now) |
+| S3 storage for uploaded PDFs (`app/storage.py`) | done, tested with simulated S3 (moto); real bucket test pending (bucket from Terraform) |
 
 Pipeline design and test log: [`../docs/rag-pipeline.md`](../docs/rag-pipeline.md).
 
@@ -56,7 +56,7 @@ backend/
     mock_main.py   MOCK backend for frontend development
     uploads.py     upload validation (shared by both backends)
     documents.py   document records (status, counts, errors) in SQLite
-    storage.py     storage of the original PDFs (local folder; S3 next)
+    storage.py     storage of the original PDFs: S3 if S3_BUCKET_NAME is set, else local folder
     pdf_processing.py  PDF text extraction (per page) and chunking
     vector_store.py    local embeddings + ChromaDB storage + retrieval
     rag.py             prompt + Gemini call -> answer with source references

@@ -30,7 +30,7 @@ from app.schemas import (
     HealthResponse,
     SourceReference,
 )
-from app.storage import Storage, get_storage
+from app.storage import Storage, StorageError, get_storage
 from app.uploads import read_pdf_upload
 from app.vector_store import VectorStore
 
@@ -141,6 +141,9 @@ def process_document(svc: Services, document_id: str, content: bytes) -> None:
         svc.documents.mark_ready(document_id, page_count=len(pages), chunk_count=len(chunks))
     except PDFProcessingError as exc:
         svc.documents.mark_failed(document_id, str(exc))
+    except StorageError:
+        logger.exception("Storing the PDF failed for %s", document_id)
+        svc.documents.mark_failed(document_id, "Could not store the uploaded PDF (storage error).")
     except Exception:
         logger.exception("Processing failed for %s", document_id)
         svc.documents.mark_failed(document_id, "Internal error while processing the PDF.")

@@ -1,5 +1,5 @@
 # Python 3.11
-# --- API (used by mock backend now) ---
+# --- API ---
 fastapi==0.165.0
 uvicorn==0.55.0
 python-multipart==0.0.34
@@ -9,10 +9,9 @@ python-dotenv==1.2.4
 pymupdf==2.2
 chromadb==1.5.9  # includes onnxruntime for the local all-MiniLM-L6-v2 embedding model
 google-genai==3.6.1  # Gemini API for answer generation
+boto3==1.44.17       # Amazon S3 for uploaded PDFs
 
 # --- Testing ---
 pytest==9.2.0
 httpx==0.29.0
-
-# --- Real RAG backend (to be added in the next phase, not installed yet) ---
-# boto3
+moto[s3]==5.2.6      # simulates S3 locally in tests (no AWS account needed)
