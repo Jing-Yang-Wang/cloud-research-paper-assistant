@@ -20,5 +20,10 @@ _BACKEND_DIR = Path(__file__).resolve().parent.parent
 CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", str(_BACKEND_DIR / "data" / "chroma"))
 EMBEDDING_MODEL_DIR = os.getenv("EMBEDDING_MODEL_DIR", str(_BACKEND_DIR / "data" / "models"))
 
+# LLM (Google Gemini API). The key lives only in backend/.env or the server environment.
+LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.5-flash")
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
+
 # Mock only: seconds a document stays "processing" before it becomes "ready".
 MOCK_PROCESSING_SECONDS = float(os.getenv("MOCK_PROCESSING_SECONDS", "3"))

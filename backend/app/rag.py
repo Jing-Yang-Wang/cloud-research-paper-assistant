@@ -1,0 +1,117 @@
+"""Question answering over one paper (step 6 of the RAG pipeline).
+
+    question --VectorStore.search()--> top-k chunks --build_prompt()--> LLM --> answer
+    returned together with the chunks (page + original text) as source references.
+
+The LLM is told to answer ONLY from the given excerpts and to cite pages, and to
+say so when the excerpts do not contain the answer. The sources returned to the
+user are the retrieved chunks themselves, never text written by the LLM.
+"""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from app import config
+from app.vector_store import SearchResult, VectorStore
+
+SYSTEM_INSTRUCTION = """\
+You are a research assistant answering questions about ONE scientific paper.
+Use ONLY the numbered excerpts from the paper given in the user message.
+Rules:
+- Cite the page of every fact you use, like [p. 3].
+- If the excerpts do not contain the answer, say that the provided excerpts of the
+  paper do not contain this information. Do not use outside knowledge and do not guess.
+- Be concise: at most about 150 words.
+- Answer in the same language as the question."""
+
+NO_SOURCES_ANSWER = "No relevant text was found in this document for the question."
+
+
+class LLMError(Exception):
+    """The LLM call failed (invalid key, rate limit, network, blocked response, ...)."""
+
+
+class LLM(Protocol):
+    def generate(self, system_instruction: str, prompt: str) -> str: ...
+
+
+@dataclass
+class RAGAnswer:
+    answer: str
+    sources: list[SearchResult]
+
+
+def build_prompt(question: str, sources: list[SearchResult]) -> str:
+    excerpts = "\n\n".join(
+        f"[Excerpt {i} | page {s.page}]\n{s.text}" for i, s in enumerate(sources, start=1)
+    )
+    return f"Excerpts from the paper:\n\n{excerpts}\n\nQuestion: {question}"
+
+
+def answer_question(store: VectorStore, llm: LLM, document_id: str,
+                    question: str, top_k: int = 4) -> RAGAnswer:
+    sources = store.search(document_id, question, top_k=top_k)
+    if not sources:
+        return RAGAnswer(answer=NO_SOURCES_ANSWER, sources=[])
+    answer = llm.generate(SYSTEM_INSTRUCTION, build_prompt(question, sources))
+    return RAGAnswer(answer=answer, sources=sources)
+
+
+class GeminiLLM:
+    """LLM implementation using the Google Gen AI SDK (Gemini API)."""
+
+    def __init__(self, api_key: str = config.LLM_API_KEY, model: str = config.LLM_MODEL,
+                 temperature: float = config.LLM_TEMPERATURE):
+        if not api_key:
+            raise LLMError("LLM_API_KEY is not set (put it in backend/.env).")
+        from google import genai  # imported here so tests without the SDK still run
+
+        self._client = genai.Client(api_key=api_key)
+        self._model = model
+        self._temperature = temperature
+
+    def generate(self, system_instruction: str, prompt: str) -> str:
+        from google.genai import errors, types
+
+        try:
+            response = self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=self._temperature,
+                ),
+            )
+        except errors.APIError as exc:
+            if exc.code == 429:
+                raise LLMError("LLM rate limit reached, please try again in a minute.") from exc
+            raise LLMError(f"LLM request failed ({exc.code}): {exc.message}") from exc
+        except Exception as exc:  # network errors etc.
+            raise LLMError(f"LLM request failed: {exc}") from exc
+
+        text = (response.text or "").strip()
+        if not text:
+            raise LLMError("LLM returned an empty response (it may have been blocked).")
+        return text
+
+
+if __name__ == "__main__":
+    # Manual end-to-end check with the real Gemini API (needs LLM_API_KEY in backend/.env):
+    #   python -m app.rag path/to/paper.pdf "question 1" "question 2" ...
+    import sys
+    import time
+
+    from app.pdf_processing import chunk_pages, extract_pages
+
+    pdf_path, questions = sys.argv[1], sys.argv[2:]
+    store = VectorStore()
+    with open(pdf_path, "rb") as f:
+        store.add_chunks("doc_local", chunk_pages(extract_pages(f.read()), "doc_local"))
+    llm = GeminiLLM()
+    print(f"model: {config.LLM_MODEL}")
+    for q in questions:
+        start = time.time()
+        result = answer_question(store, llm, "doc_local", q)
+        print(f"\nQ: {q}   ({time.time() - start:.1f} s)")
+        print(f"A: {result.answer}")
+        print("sources: " + ", ".join(f"p.{s.page} ({s.score:.2f})" for s in result.sources))

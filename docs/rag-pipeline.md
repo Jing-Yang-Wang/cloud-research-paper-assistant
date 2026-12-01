@@ -10,7 +10,8 @@ PDF upload
   -> 3. embed chunks                 (app/vector_store.py: add_chunks)        DONE
   -> 4. store vectors in ChromaDB    (app/vector_store.py: add_chunks)        DONE
   -> 5. retrieve top-k chunks        (app/vector_store.py: search)            DONE
-  -> 6. LLM answers from the chunks, return answer + sources (page, text)    TODO
+  -> 6. LLM answers from the chunks  (app/rag.py: answer_question)          CODE DONE, real API test pending
+        return answer + sources (page, text)
 ```
 
 ## 1. Text extraction — `extract_pages(pdf_bytes)`
@@ -73,6 +74,25 @@ Switching later only means passing a different `embedding_function` to `VectorSt
   `score = 1 - cosine distance` (higher = more relevant), sorted descending.
 - `delete_document(document_id)`: removes all chunks of a document.
 
+## 6. Answer generation — `app/rag.py`
+
+- LLM: **Google Gemini API** (free tier) through the official `google-genai` SDK.
+  Model set by `LLM_MODEL` (default `gemini-2.5-flash`), temperature 0.2 (factual answers).
+  Note: on the free tier Google may use prompts to improve its products, so do not
+  upload confidential papers.
+- `answer_question(store, llm, document_id, question, top_k=4)`:
+  1. `store.search()` gets the top-k chunks of this document;
+  2. no chunks -> fixed "no relevant text" answer, the LLM is not called;
+  3. otherwise the chunks are put in the prompt as `[Excerpt i | page p]` blocks;
+  4. the answer is returned **with the retrieved chunks as sources** (page + original
+     text). Sources are never written by the LLM, so they are always real paper text.
+- System instruction: use ONLY the excerpts, cite pages like `[p. 3]`, say so when the
+  excerpts do not contain the answer, no outside knowledge, answer in the question's language.
+- Errors are wrapped in `LLMError` with a readable message (missing key, rate limit 429,
+  other API errors, empty/blocked response); the API layer will turn them into an HTTP error.
+- The LLM sits behind a tiny interface (`generate(system_instruction, prompt)`), so tests
+  use a fake LLM and the provider can be swapped without touching the pipeline.
+
 ## Test log
 
 Unit tests: `backend/tests/test_pdf_processing.py` (PDFs generated in the test with PyMuPDF).
@@ -81,6 +101,7 @@ Unit tests: `backend/tests/test_pdf_processing.py` (PDFs generated in the test w
 |------------|-------|--------|
 | 2026-12-01 | unit tests (`python -m pytest`) | 22 passed (12 PDF processing + 10 mock API) |
 | 2026-12-01 | unit tests after adding vector store | 30 passed (+8 vector store) |
+| 2026-12-01 | unit tests after adding RAG answer step (fake LLM, no API call) | 39 passed (+9 RAG) |
 | 2026-12-01 | real paper: *The Open Motion Planning Library*, IEEE RAM 2012, 10 pages | 10 pages with text, 71 chunks, chunk length min/avg/max = 280/935/1000 chars, 0.3 s on a laptop CPU; all ligatures normalised |
 
 | 2026-12-01 | unit tests for vector store (real MiniLM model) | 8 passed: relevant chunk ranked first, per-document filter, replace, delete, persistence |

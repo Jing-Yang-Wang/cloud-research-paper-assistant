@@ -9,7 +9,8 @@ Owner: Member A (Application & RAG). API contract: [`../docs/api-contract.md`](.
 | Mock backend (`app/mock_main.py`) | done — **fake data only** |
 | PDF extraction + chunking (`app/pdf_processing.py`) | done, tested |
 | Embeddings + ChromaDB + retrieval (`app/vector_store.py`) | done, tested (free local model) |
-| LLM answer, real API endpoints, S3 | not started |
+| LLM answer with Gemini (`app/rag.py`) | code + unit tests done; real API test pending |
+| Real API endpoints, S3 | not started |
 
 Pipeline design and test log: [`../docs/rag-pipeline.md`](../docs/rag-pipeline.md).
 
@@ -50,6 +51,7 @@ backend/
     mock_main.py   MOCK backend for frontend development
     pdf_processing.py  PDF text extraction (per page) and chunking
     vector_store.py    local embeddings + ChromaDB storage + retrieval
+    rag.py             prompt + Gemini call -> answer with source references
   data/            (git-ignored) ChromaDB files and the downloaded embedding model
   tests/           pytest tests
 ```

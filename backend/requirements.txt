@@ -8,10 +8,11 @@ python-dotenv==1.2.4
 # --- RAG pipeline ---
 pymupdf==2.2
 chromadb==1.5.9  # includes onnxruntime for the local all-MiniLM-L6-v2 embedding model
+google-genai==3.6.1  # Gemini API for answer generation
 
 # --- Testing ---
 pytest==9.2.0
 httpx==0.29.0
 
 # --- Real RAG backend (to be added in the next phase, not installed yet) ---
-# boto3, <LLM API SDK>
+# boto3
