@@ -1,0 +1,240 @@
+/* Global styles */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    line-height: 1.6;
+}
+
+/* Header */
+.header {
+    background: #0f172a;
+    color: white;
+    padding: 32px 24px;
+}
+
+.header-content {
+    max-width: 1000px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 28px;
+}
+
+.header p {
+    margin: 6px 0 0;
+    color: #94a3b8;
+}
+
+.status {
+    background: #334155;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.status.online {
+    background: #166534;
+    color: #dcfce7;
+}
+
+.status.offline {
+    background: #991b1b;
+    color: #fee2e2;
+}
+
+/* Main layout */
+.container {
+    max-width: 1000px;
+    margin: 32px auto;
+    padding: 0 20px;
+}
+
+.card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+h2 {
+    margin-top: 0;
+    font-size: 21px;
+}
+
+.description {
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* Upload area */
+.upload-area {
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 30px 20px;
+    text-align: center;
+    background: #f8fafc;
+}
+
+.upload-area label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.upload-area p {
+    font-size: 13px;
+    color: #64748b;
+}
+
+input[type="file"] {
+    max-width: 100%;
+    margin: 10px 0;
+}
+
+/* Buttons */
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+button:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+button:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
+/* Question input */
+textarea {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    resize: vertical;
+    margin: 12px 0;
+}
+
+textarea:focus {
+    outline: 2px solid #2563eb;
+    border-color: #2563eb;
+}
+
+textarea:disabled {
+    background: #f8fafc;
+}
+
+/* Status messages */
+.message {
+    margin-top: 14px;
+    font-size: 14px;
+}
+
+.message.success {
+    color: #15803d;
+}
+
+.message.error {
+    color: #dc2626;
+}
+
+.message.processing {
+    color: #2563eb;
+}
+
+#document-info {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    padding: 14px;
+    margin-top: 16px;
+}
+
+/* Answer and sources */
+#answer {
+    background: #f8fafc;
+    padding: 20px;
+    border-radius: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.source-card {
+    border-left: 4px solid #2563eb;
+    background: #f8fafc;
+    padding: 16px;
+    margin-top: 12px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+.source-card h4 {
+    margin: 0 0 8px;
+    color: #1d4ed8;
+}
+
+.source-card p {
+    margin: 8px 0;
+    font-size: 14px;
+    white-space: pre-wrap;
+}
+
+/* Footer */
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+footer p {
+    margin: 4px 0;
+}
+
+/* Mobile layout */
+@media (max-width: 600px) {
+    .header-content {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .header h1 {
+        font-size: 23px;
+    }
+
+    .card {
+        padding: 20px;
+    }
+
+    button {
+        width: 100%;
+    }
+}
+
+[hidden] {
+    display: none !important;
+}
