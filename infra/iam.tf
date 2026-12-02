@@ -53,3 +53,18 @@ resource "aws_iam_role_policy_attachment" "backend_ssm" {
   role       = aws_iam_role.backend.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
+
+# Read-only access to the backend deployment archive
+resource "aws_iam_role_policy" "backend_deployment" {
+  name = "cloud-research-assistant-deployment"
+  role = aws_iam_role.backend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["s3:GetObject"]
+      Resource = "${aws_s3_bucket.papers.arn}/deployment/cloud-backend.tar.gz"
+    }]
+  })
+}
