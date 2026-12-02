@@ -47,3 +47,9 @@ resource "aws_iam_instance_profile" "backend" {
   name = "cloud-research-assistant-instance-profile"
   role = aws_iam_role.backend.name
 }
+
+# Secure remote management through AWS Systems Manager
+resource "aws_iam_role_policy_attachment" "backend_ssm" {
+  role       = aws_iam_role.backend.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
