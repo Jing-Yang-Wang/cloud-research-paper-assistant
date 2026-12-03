@@ -71,3 +71,18 @@ resource "aws_iam_role_policy" "backend_deployment" {
     }]
   })
 }
+
+# Allow EC2 to retrieve the Gemini API key
+resource "aws_iam_role_policy" "backend_gemini_secret" {
+  name = "cloud-research-assistant-gemini-secret"
+  role = aws_iam_role.backend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameter"]
+      Resource = "arn:aws:ssm:us-east-2:${data.aws_caller_identity.current.account_id}:parameter/cloud-research-paper-assistant/gemini-api-key"
+    }]
+  })
+}
