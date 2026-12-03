@@ -216,9 +216,40 @@ async function askQuestion() {
     }
 }
 
+// Safely render basic Markdown formatting
+function renderMarkdown(container, text) {
+    container.replaceChildren();
+
+    const lines = String(text ?? "").split("\n");
+
+    lines.forEach((line, index) => {
+        const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+
+        parts.forEach(part => {
+            if (part.startsWith("**") && part.endsWith("**")) {
+                const strong = document.createElement("strong");
+                strong.textContent = part.slice(2, -2);
+                container.appendChild(strong);
+            } else if (part.startsWith("`") && part.endsWith("`")) {
+                const code = document.createElement("code");
+                code.textContent = part.slice(1, -1);
+                container.appendChild(code);
+            } else {
+                container.appendChild(
+                    document.createTextNode(part)
+                );
+            }
+        });
+
+        if (index < lines.length - 1) {
+            container.appendChild(document.createElement("br"));
+        }
+    });
+}
+
 // Display answer and source references
 function renderAnswer(data) {
-    answer.textContent = data.answer;
+    renderMarkdown(answer, data.answer);
     sources.replaceChildren();
 
     if (!data.sources || data.sources.length === 0) {
