@@ -1,0 +1,15 @@
+[Unit]
+Description=Cloud Research Paper Assistant Backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ssm-user
+WorkingDirectory=/opt/cloud-research-paper-assistant/backend
+ExecStart=/opt/cloud-research-paper-assistant/backend/start.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
