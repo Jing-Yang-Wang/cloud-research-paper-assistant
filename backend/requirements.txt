@@ -1,0 +1,28 @@
+# Python 3.11
+# --- API ---
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
+
+# --- RAG pipeline ---
+pymupdf==2.2
+chromadb==1.5.9  # includes onnxruntime for the local all-MiniLM-L6-v2 embedding model
+google-genai==3.6.1  # Gemini API for answer generation
+boto3==1.44.17       # Amazon S3 for uploaded PDFs
+
+# --- Testing ---
+pytest==9.2.0
+httpx==0.29.0
+moto[s3]==5.2.6      # simulates S3 locally in tests (no AWS account needed)
+
+
+# OpenTelemetry compatibility pins
+# Match the tested working EC2 environment.
+opentelemetry-api==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-proto==1.45.3
+opentelemetry-exporter-otlp-common==0.66b3
+opentelemetry-exporter-otlp-proto-common==1.45.3
+opentelemetry-exporter-otlp-proto-grpc==1.45.3
+opentelemetry-semantic-conventions==0.66b3
