@@ -479,3 +479,168 @@ Both single-page and multi-page PDF documents were successfully processed. The a
 The primary end-to-end workflow is operational and suitable for a controlled course demonstration.
 
 Further improvements are required in citation accuracy, browser compatibility, deployment automation, scalability and production-level reliability.
+
+## 15. Final Integration and Release Validation
+
+**Test Date:** December 4, 2026
+
+**Test Environment:** Final integrated application, local macOS development environment, and AWS EC2 deployment in us-east-2.
+
+### 15.1 Repository Integration
+
+The backend, frontend, cloud infrastructure, deployment configurations, and project documentation were successfully combined into the integration branch.
+
+A separate Git worktree was created to validate the integrated project without affecting the existing development environment, local runtime data, or Terraform state.
+
+The repository ignore rules were reviewed to ensure that sensitive configuration files, virtual environments, runtime data, and Terraform state files are excluded from normal Git tracking.
+
+### 15.2 Dependency Compatibility and Reproducibility
+
+Initial automated testing in a newly created Python 3.11.18 virtual environment produced the following results:
+
+- 42 tests passed.
+- 24 tests failed.
+
+The failures were traced to an incompatibility between FastAPI and newer OpenTelemetry dependencies.
+
+The local dependency versions were compared against the working EC2 environment. Seven OpenTelemetry dependencies were pinned in `backend/requirements.txt` to match the tested cloud environment.
+
+After applying the dependency corrections:
+
+- All 66 automated tests passed.
+- Python dependency consistency checks passed.
+- Installation and testing were repeated in a separate clean virtual environment.
+- All 66 tests passed again.
+
+The remaining deprecation warnings did not prevent successful test execution.
+
+This verifies reproducibility of the tested backend installation, although the complete transitive dependency tree is not locked.
+
+### 15.3 Terraform Configuration Validation
+
+The integrated Terraform configuration was validated independently of the existing infrastructure state.
+
+The following checks were completed successfully:
+
+- Terraform provider initialization.
+- Recursive Terraform formatting verification.
+- Terraform configuration validation.
+
+The AWS provider version was 6.74.0.
+
+No infrastructure changes were applied from the integration worktree.
+
+### 15.4 EC2 Stop and Start Recovery
+
+The existing EC2 instance was stopped and subsequently started.
+
+After startup:
+
+- EC2 instance status checks passed.
+- The FastAPI backend service was active.
+- The Nginx service was active.
+- The backend health endpoint responded successfully.
+- The application was accessible through Systems Manager port forwarding.
+- The backend continued operating in non-mock mode.
+
+A previously processed document remained available for question answering without requiring another upload.
+
+The corresponding PDF object was also verified in Amazon S3, including its server-side encryption metadata.
+
+These results confirm service recovery and data persistence across the tested EC2 stop/start cycle. A separate full operating system reboot test was not performed.
+
+### 15.5 Team Integration Testing
+
+Both team members accessed the deployed application from separate computers.
+
+A temporary HTTP ingress rule restricted to the team's shared public IPv4 address was configured through Terraform.
+
+The team successfully accessed the same EC2-hosted application. Single-page document processing and question answering were verified, and successful multi-page testing was reported by the backend developer.
+
+The temporary HTTP configuration is intended only for controlled team testing and demonstration. It does not provide production-level authentication or encrypted HTTP communication.
+
+### 15.6 Cloud Deployment Consistency
+
+SHA256 checksums were calculated for the integrated application source files and compared against the corresponding files deployed on EC2.
+
+| Component | Files Verified | Result |
+|---|---:|---|
+| Backend Python source files | 11 | MATCH |
+| Frontend HTML | 1 | MATCH |
+| Frontend CSS | 1 | MATCH |
+| Frontend JavaScript | 1 | MATCH |
+| Total | 14 | MATCH |
+
+All 14 application source files matched exactly.
+
+The seven pinned OpenTelemetry dependency versions also matched the versions installed in the working EC2 environment.
+
+A complete application redeployment was therefore unnecessary for the verified source files and dependency changes.
+
+This verification did not include every server configuration file or transitive dependency.
+
+### 15.7 Final End-to-End Testing
+
+A final end-to-end test was performed using `cloud-test-paper.pdf`.
+
+The following question was submitted through the web interface:
+
+> What are the roles of Amazon S3, Amazon EC2, Terraform, and ChromaDB in this project?
+
+The generated answer correctly identified the responsibilities of all four components:
+
+- Amazon S3 provides object storage for uploaded PDF files.
+- Amazon EC2 hosts the application frontend and backend.
+- Terraform automates cloud infrastructure provisioning.
+- ChromaDB stores document embeddings for semantic retrieval.
+
+All generated citations correctly referenced page 1 of the test document.
+
+The structured source reference displayed the relevant document text, the correct page number, and a relevance score of 47.9%.
+
+The relevance score represents retrieval relevance rather than answer accuracy.
+
+### 15.8 Final Validation Summary
+
+| Test Scenario | Result |
+|---|---|
+| Repository integration | PASS |
+| Backend automated testing | PASS — 66/66 |
+| Clean environment installation | PASS |
+| Dependency compatibility verification | PASS |
+| Terraform initialization | PASS |
+| Terraform formatting verification | PASS |
+| Terraform configuration validation | PASS |
+| EC2 stop/start recovery | PASS |
+| Backend and Nginx service recovery | PASS |
+| Existing document persistence | PASS |
+| S3 object verification | PASS |
+| Team cross-device access | PASS |
+| Cloud source code consistency | PASS — 14/14 |
+| Final PDF processing workflow | PASS |
+| Final RAG question answering | PASS |
+| Citation accuracy for final test document | PASS |
+
+### 15.9 Remaining Limitations
+
+The final integration results demonstrate that the primary application workflow is operational.
+
+However, the following limitations remain:
+
+- AI-generated page citations may occasionally be inaccurate for multi-page documents.
+- Answer grounding requires further systematic evaluation.
+- The application uses a single EC2 instance without high availability.
+- ChromaDB and SQLite depend on local persistent storage.
+- Application deployment still includes manual configuration steps.
+- Application-level authentication and HTTPS are not implemented.
+- Large-scale workloads and concurrent multi-user performance have not been comprehensively evaluated.
+
+Successful citation generation in the final single-page test does not establish that the previously identified multi-page citation issue has been resolved.
+
+### 15.10 Final Integration Conclusion
+
+The Cloud Research Paper Assistant successfully passed the final integration and functional validation performed on December 4, 2026.
+
+The application demonstrates the successful integration of cloud infrastructure, object storage, AI-powered document processing, semantic retrieval, and a web-based user interface.
+
+The verified system is suitable for a controlled academic project demonstration, subject to the documented limitations.

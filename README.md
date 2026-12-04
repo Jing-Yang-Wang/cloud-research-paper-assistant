@@ -75,17 +75,21 @@ flowchart TD
 
 ## Cloud Infrastructure
 
-The application infrastructure is managed using Terraform.
+The application infrastructure is managed using Terraform and deployed in the AWS us-east-2 region.
 
 The cloud configuration includes:
 
-- Amazon EC2 application server
-- Private Amazon S3 bucket with server-side encryption
-- IAM roles and least-privilege permissions
-- VPC and security groups
-- AWS Systems Manager access
-- Secure API key management
-- Nginx and systemd deployment configuration
+- Amazon EC2 application server with persistent EBS storage.
+- Private Amazon S3 bucket with server-side encryption and Block Public Access.
+- EC2 instance role and scoped IAM permissions without hardcoded AWS credentials.
+- Custom VPC, public subnet, internet gateway, and security groups.
+- AWS Systems Manager Session Manager access without opening SSH ports.
+- AWS Systems Manager Parameter Store SecureString for Gemini API key management.
+- Temporary IP-restricted HTTP access for controlled team testing.
+- Nginx reverse proxy and systemd service management.
+- Local persistent storage for ChromaDB and SQLite.
+
+The architecture prioritizes cost efficiency, simplicity, and security for an academic MVP rather than production-scale availability.
 
 ## Repository Structure
 
@@ -114,7 +118,11 @@ API keys, credentials, Terraform state files, and local runtime data must not be
 
 ## Testing and Validation
 
-The deployed application was manually evaluated using a synthetic three-page research paper.
+The application was evaluated through automated backend testing, manual functional testing, cloud infrastructure validation, and final end-to-end integration testing.
+
+### Functional Testing
+
+The initial manual functional evaluation used a synthetic three-page research paper.
 
 | Test Scenario | Result |
 |---|---|
@@ -126,7 +134,32 @@ The deployed application was manually evaluated using a synthetic three-page res
 | Handling missing information | Passed |
 | Correction of incorrect assumptions | Passed |
 
-These results represent the initial functional demonstration using a single test document. Additional testing is required to evaluate general reliability and validate the final integrated version.
+### Final Integration Testing
+
+Final integration validation was completed on December 4, 2026.
+
+| Test Scenario | Result |
+|---|---|
+| Backend automated tests | 66/66 Passed |
+| Clean Python environment installation | Passed |
+| Dependency compatibility verification | Passed |
+| Terraform initialization | Passed |
+| Terraform formatting and validation | Passed |
+| EC2 stop/start service recovery | Passed |
+| Existing document persistence | Passed |
+| S3 object storage verification | Passed |
+| Team cross-device access | Passed |
+| Cloud source code consistency | 14/14 Matched |
+| Final end-to-end RAG workflow | Passed |
+| Citation accuracy for final single-page test | Passed |
+
+All seven pinned OpenTelemetry dependency versions matched the working EC2 environment.
+
+The final integrated application successfully demonstrated PDF processing, semantic retrieval, Gemini-powered question answering, and source reference presentation.
+
+These results validate the tested academic MVP workflows but do not establish production-level reliability or comprehensive citation accuracy.
+
+Detailed test procedures, results, and known issues are documented in [Integration Testing](docs/integration-testing.md).
 
 ## Team Contributions
 
@@ -154,6 +187,26 @@ These results represent the initial functional demonstration using a single test
 - Application deployment
 - Nginx and systemd configuration
 - Cloud deployment documentation
+- Frontend and backend integration
+- Cloud integration and end-to-end testing
+- Dependency compatibility troubleshooting
+- Deployment consistency and reproducibility verification
+- Integration testing documentation
+
+## Known Limitations
+
+The current implementation is designed as a functional academic MVP.
+
+- The application runs on a single EC2 instance without high availability.
+- ChromaDB and SQLite rely on local persistent storage.
+- Application-level authentication and HTTPS are not implemented.
+- AI-generated page citations may occasionally be inaccurate for multi-page documents.
+- Answer grounding requires further systematic evaluation.
+- Infrastructure provisioning is managed through Terraform, but application deployment still includes manual steps.
+- Concurrent multi-user workloads and large-scale performance have not been comprehensively evaluated.
+
+The application is suitable for controlled academic demonstrations rather than unrestricted public or production use.
+
 
 ## Future Improvements
 
