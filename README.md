@@ -158,7 +158,7 @@ These results represent the initial functional demonstration using a single test
 ## Future Improvements
 
 - Multiple-document question answering
-- Source citations and page references
+- Improved citation accuracy and page references
 - User authentication
 - Document management
 - Expanded automated testing
