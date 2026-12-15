@@ -154,7 +154,8 @@ Response `200`:
       "chunk_id": "doc_3f2a..._p3_c0",
       "page": 3,
       "text": "Original text of the passage, copied from the PDF ...",
-      "score": 0.9
+      "score": 0.62,
+      "rerank_score": 0.93
     }
   ],
   "mock": false
@@ -168,7 +169,12 @@ Source reference fields:
 | `chunk_id` | stable id of the retrieved chunk                                |
 | `page`     | **1-based** page number in the original PDF                     |
 | `text`     | original text of the chunk (not rewritten by the LLM)           |
-| `score`    | retrieval similarity, 0–1, higher = more relevant; sorted descending |
+| `score`    | vector (embedding) similarity from ChromaDB, 0–1, higher = more relevant; never changed by the reranker |
+| `rerank_score` | cross-encoder reranker relevance, 0–1, higher = more relevant; sources are sorted by it (descending). `null` when the reranker was not used (disabled, failed to load or failed for this request): sources are then sorted by `score` |
+
+Retrieval: ChromaDB returns the 10 most similar chunks, the reranker re-orders them and the
+first `top_k` are both sent to the LLM and returned here, in the same order. `rerank_score`
+is a new optional field; existing clients can ignore it.
 
 ## Mock backend behaviour (frontend testing only)
 

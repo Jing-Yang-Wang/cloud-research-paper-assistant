@@ -155,3 +155,50 @@ def test_status_survives_restart(env):
     doc_id = upload(client).json()["document_id"]
     reopened = DocumentRepository(str(tmp_path / "documents.db"))
     assert reopened.get(doc_id).status.value == "ready"
+
+
+class GPUReranker:
+    """Fake cross-encoder that prefers the chunk about GPUs and ranks the intro last."""
+
+    def score(self, query, texts):
+        return [0.95 if "GPUs" in t else 0.05 if "Introduction" in t else 0.5 for t in texts]
+
+
+class BrokenReranker:
+    def score(self, query, texts):
+        raise RuntimeError("reranker crashed")
+
+
+def ask(client, top_k=3):
+    doc_id = upload(client).json()["document_id"]
+    r = client.post("/api/ask", json={"document_id": doc_id, "top_k": top_k,
+                                      "question": "How long was the model trained?"})
+    assert r.status_code == 200
+    return r.json()["sources"]
+
+
+def test_ask_sources_follow_reranker_order_with_both_scores(env):
+    client, services, llm, _ = env
+    vector_sources = ask(client)  # no reranker: vector order, rerank_score null
+    assert all(s["rerank_score"] is None for s in vector_sources)
+
+    services.reranker = GPUReranker()
+    sources = ask(client)
+    assert [s["page"] for s in sources] == [2, 3, 1]
+    assert [s["rerank_score"] for s in sources] == [0.95, 0.5, 0.05]
+    # "score" is still the vector similarity of the same chunk
+    vector_by_page = {s["page"]: s["score"] for s in vector_sources}
+    assert all(s["score"] == vector_by_page[s["page"]] for s in sources)
+    # the LLM got the same chunks in the same order as the returned sources
+    prompt = llm.prompts[-1]
+    assert prompt.index("page 2]") < prompt.index("page 3]") < prompt.index("page 1]")
+
+
+def test_ask_falls_back_to_vector_order_when_reranker_fails(env):
+    client, services, _, _ = env
+    def key(sources):  # each ask() uploads a new document, so chunk ids differ
+        return [(s["page"], s["text"], s["score"], s["rerank_score"]) for s in sources]
+
+    expected = key(ask(client))
+    services.reranker = BrokenReranker()
+    assert key(ask(client)) == expected  # same as plain vector search, still HTTP 200

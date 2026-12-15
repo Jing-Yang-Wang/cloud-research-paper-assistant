@@ -214,3 +214,57 @@ def test_gemini_without_fallback_model():
 def test_gemini_empty_response():
     with pytest.raises(LLMError, match="empty"):
         make_gemini(lambda **kwargs: SimpleNamespace(text=None)).generate("S", "P")
+
+
+# --- reranking -------------------------------------------------------------------
+
+CANDIDATES = [  # vector order; only the 3rd chunk really answers the question
+    SearchResult("d_p1_c0", 1, "Introduction.", 0.80),
+    SearchResult("d_p2_c1", 2, "Related work.", 0.75),
+    SearchResult("d_p3_c4", 3, "The model was trained on eight GPUs for three days.", 0.70),
+    SearchResult("d_p4_c5", 4, "Results.", 0.65),
+    SearchResult("d_p5_c6", 5, "Conclusion.", 0.60),
+]
+
+
+class FakeReranker:
+    def __init__(self, scores=None, error=None):
+        self.scores, self.error, self.calls = scores, error, []
+
+    def score(self, query, texts):
+        self.calls.append((query, texts))
+        if self.error:
+            raise self.error
+        return self.scores or [0.9 if "GPUs" in t else 0.1 for t in texts]
+
+
+def test_reranker_gets_10_candidates_and_llm_gets_reranked_top_k():
+    store, llm, reranker = FakeStore(CANDIDATES), FakeLLM(), FakeReranker()
+    result = answer_question(store, llm, "d", "How was the model trained?", top_k=4,
+                             reranker=reranker)
+
+    assert store.calls == [("d", "How was the model trained?", 10)]  # Top 10 from ChromaDB
+    assert len(reranker.calls[0][1]) == len(CANDIDATES)
+    assert result.reranked is True
+    assert [s.page for s in result.sources] == [3, 1, 2, 4]  # best chunk first, then stable
+    # the prompt sent to the LLM uses exactly the reranked sources, in the same order
+    prompt = llm.calls[0][1]
+    assert prompt == build_prompt("How was the model trained?", result.sources)
+    assert prompt.index("[Excerpt 1 | page 3]") < prompt.index("[Excerpt 2 | page 1]")
+    # both scores kept separately
+    assert result.sources[0].score == 0.70 and result.sources[0].rerank_score == 0.9
+
+
+def test_reranker_failure_falls_back_to_vector_top_k():
+    store, llm = FakeStore(CANDIDATES), FakeLLM()
+    result = answer_question(store, llm, "d", "How was the model trained?",
+                             reranker=FakeReranker(error=RuntimeError("model crashed")))
+    assert result.reranked is False
+    assert result.sources == CANDIDATES[:4]  # original vector Top 4
+    assert llm.calls[0][1] == build_prompt("How was the model trained?", CANDIDATES[:4])
+
+
+def test_reranker_uses_translated_query():
+    store, llm, reranker = FakeStore(CANDIDATES), TranslatingFakeLLM(), FakeReranker()
+    answer_question(store, llm, "d", "OMPL 为什么不包含碰撞检测？", reranker=reranker)
+    assert reranker.calls[0][0] == "Why does OMPL not include collision checking?"

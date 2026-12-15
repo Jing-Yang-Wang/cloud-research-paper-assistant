@@ -37,5 +37,16 @@ LLM_FALLBACK_MODEL = os.getenv("LLM_FALLBACK_MODEL", "gemini-3.5-flash")
 LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 
+# Cross-encoder reranker (app/reranker.py): ChromaDB returns RERANK_CANDIDATES chunks, the
+# reranker re-orders them and the best top_k (default 4) go to the LLM. If the model cannot
+# be loaded or fails, the original vector search order is used instead.
+RERANKER_ENABLED = os.getenv("RERANKER_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+RERANKER_MODEL = os.getenv("RERANKER_MODEL", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
+RERANKER_ONNX_FILE = os.getenv("RERANKER_ONNX_FILE", "onnx/model.onnx")
+RERANKER_MODEL_DIR = os.getenv("RERANKER_MODEL_DIR", str(_BACKEND_DIR / "data" / "models" / "reranker"))
+RERANKER_MAX_LENGTH = int(os.getenv("RERANKER_MAX_LENGTH", "512"))  # tokens of question + chunk
+RERANKER_THREADS = int(os.getenv("RERANKER_THREADS", "2"))  # t3.small has 2 vCPUs
+RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES", "10"))
+
 # Mock only: seconds a document stays "processing" before it becomes "ready".
 MOCK_PROCESSING_SECONDS = float(os.getenv("MOCK_PROCESSING_SECONDS", "3"))

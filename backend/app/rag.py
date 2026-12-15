@@ -1,6 +1,7 @@
 """Question answering over one paper (step 6 of the RAG pipeline).
 
-    question --VectorStore.search()--> top-k chunks --build_prompt()--> LLM --> answer
+    question --VectorStore.search()--> top 10 chunks --reranker--> top-k chunks
+             --build_prompt()--> LLM --> answer
     returned together with the chunks (page + original text) as source references.
 
 The LLM is told to answer ONLY from the given excerpts and to cite pages, and to
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app import config
+from app.reranker import Reranker, rerank_results
 from app.vector_store import SearchResult, VectorStore
 
 SYSTEM_INSTRUCTION = """\
@@ -45,6 +47,7 @@ class RAGAnswer:
     answer: str
     sources: list[SearchResult]
     search_query: str  # text used for retrieval (English translation for non-English questions)
+    reranked: bool = False  # True if sources are in reranker order, False = vector order
 
 
 def needs_translation(question: str) -> bool:
@@ -64,17 +67,26 @@ def build_prompt(question: str, sources: list[SearchResult]) -> str:
 
 
 def answer_question(store: VectorStore, llm: LLM, document_id: str,
-                    question: str, top_k: int = 4) -> RAGAnswer:
+                    question: str, top_k: int = 4,
+                    reranker: Reranker | None = None) -> RAGAnswer:
     search_query = question
     if needs_translation(question):
         search_query = llm.generate(TRANSLATE_INSTRUCTION, question)
 
-    sources = store.search(document_id, search_query, top_k=top_k)
+    if reranker is None:
+        sources, reranked = store.search(document_id, search_query, top_k=top_k), False
+    else:
+        # more candidates from the vector search, the reranker keeps the best top_k
+        # (falls back to the first top_k in vector order if reranking fails)
+        candidates = store.search(document_id, search_query,
+                                  top_k=max(top_k, config.RERANK_CANDIDATES))
+        sources, reranked = rerank_results(reranker, search_query, candidates, top_k)
     if not sources:
         return RAGAnswer(answer=NO_SOURCES_ANSWER, sources=[], search_query=search_query)
     # the ORIGINAL question goes to the LLM, so it answers in the user's language
     answer = llm.generate(SYSTEM_INSTRUCTION, build_prompt(question, sources))
-    return RAGAnswer(answer=answer, sources=sources, search_query=search_query)
+    return RAGAnswer(answer=answer, sources=sources, search_query=search_query,
+                     reranked=reranked)
 
 
 class GeminiLLM:
@@ -149,18 +161,21 @@ if __name__ == "__main__":
     import time
 
     from app.pdf_processing import chunk_pages, extract_pages
+    from app.reranker import load_reranker
 
     pdf_path, questions = sys.argv[1], sys.argv[2:]
     store = VectorStore()
     with open(pdf_path, "rb") as f:
         store.add_chunks("doc_local", chunk_pages(extract_pages(f.read()), "doc_local"))
     llm = GeminiLLM()
+    reranker = load_reranker()
     print(f"model: {config.LLM_MODEL} (fallback: {config.LLM_FALLBACK_MODEL or 'none'})")
     for q in questions:
         start = time.time()
-        result = answer_question(store, llm, "doc_local", q)
+        result = answer_question(store, llm, "doc_local", q, reranker=reranker)
         print(f"\nQ: {q}   ({time.time() - start:.1f} s, answered by {llm.last_model})")
         if result.search_query != q:
             print(f"searched with: {result.search_query}")
         print(f"A: {result.answer}")
-        print("sources: " + ", ".join(f"p.{s.page} ({s.score:.2f})" for s in result.sources))
+        print(f"sources ({'reranked' if result.reranked else 'vector order'}): " + ", ".join(
+            f"p.{s.page} (vec {s.score:.2f}, rerank {s.rerank_score})" for s in result.sources))

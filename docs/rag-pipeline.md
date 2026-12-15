@@ -9,7 +9,8 @@ PDF upload
   -> 2. split pages into chunks      (app/pdf_processing.py: chunk_pages)     DONE
   -> 3. embed chunks                 (app/vector_store.py: add_chunks)        DONE
   -> 4. store vectors in ChromaDB    (app/vector_store.py: add_chunks)        DONE
-  -> 5. retrieve top-k chunks        (app/vector_store.py: search)            DONE
+  -> 5. retrieve top 10 chunks       (app/vector_store.py: search)            DONE
+  -> 5b. rerank, keep top-k (4)      (app/reranker.py: rerank_results)        DONE (see backend/README.md#reranker)
   -> 6. LLM answers from the chunks  (app/rag.py: answer_question)          DONE (tested with real Gemini API)
         return answer + sources (page, text)
 ```

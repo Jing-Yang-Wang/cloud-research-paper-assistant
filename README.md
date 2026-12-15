@@ -53,9 +53,11 @@ flowchart TD
 
 1. The user submits a question.
 2. Non-English questions are translated into English for retrieval.
-3. Relevant document chunks are retrieved from ChromaDB.
-4. The retrieved context and question are provided to Gemini.
-5. The generated answer is returned to the frontend.
+3. The 10 most similar document chunks are retrieved from ChromaDB.
+4. A local Cross-Encoder reranker re-orders them by relevance to the question and the
+   best 4 are kept (falls back to the vector search Top 4 if the reranker is unavailable).
+5. The selected context and question are provided to Gemini.
+6. The generated answer is returned to the frontend.
 
 ## Technology Stack
 

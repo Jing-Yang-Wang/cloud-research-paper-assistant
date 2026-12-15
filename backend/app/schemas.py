@@ -49,7 +49,13 @@ class SourceReference(BaseModel):
     chunk_id: str = Field(examples=["doc_3f2a..._p3_c1"])
     page: int = Field(ge=1, description="1-based page number in the original PDF.")
     text: str = Field(description="Original text of the chunk, copied from the PDF.")
-    score: float = Field(description="Retrieval similarity, higher is more relevant (0-1).")
+    score: float = Field(description="Vector (embedding) similarity from retrieval, higher is "
+                                     "more relevant (0-1). Not changed by the reranker.")
+    rerank_score: float | None = Field(
+        default=None,
+        description="Cross-encoder reranker relevance (0-1), higher is more relevant. Sources are "
+                    "sorted by this when set; null when the reranker was not used (sources are "
+                    "then in vector-similarity order).")
 
 
 class AskResponse(BaseModel):
