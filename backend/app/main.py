@@ -7,7 +7,7 @@ Same endpoints and JSON shapes as the mock (app/mock_main.py), with "mock": fals
                             extract pages -> chunk -> embed + store in ChromaDB -> ready
                             (any PDFProcessingError -> failed with the reason)
     GET  /api/documents/{id} -> record from SQLite
-    POST /api/ask        -> retrieve chunks + Gemini answer + source references
+    POST /api/ask        -> retrieve 10 chunks -> rerank -> top-k + Gemini answer + source references
 
 Run (from backend/):  uvicorn app.main:app --port 8000
 """
@@ -22,6 +22,7 @@ from app import config
 from app.documents import DocumentRecord, DocumentRepository
 from app.pdf_processing import PDFProcessingError, chunk_pages, extract_pages
 from app.rag import LLM, GeminiLLM, LLMError, answer_question
+from app.reranker import Reranker, load_reranker
 from app.schemas import (
     AskRequest,
     AskResponse,
@@ -41,11 +42,12 @@ class Services:
     """Everything the endpoints need. Tests replace these with temporary/fake versions."""
 
     def __init__(self, documents: DocumentRepository, store: VectorStore,
-                 storage: Storage, llm: LLM | None):
+                 storage: Storage, llm: LLM | None, reranker: Reranker | None = None):
         self.documents = documents
         self.store = store
         self.storage = storage
         self.llm = llm  # None when LLM_API_KEY is missing: upload works, asking returns 503
+        self.reranker = reranker  # None = disabled or failed to load: vector search order
 
 
 def default_services() -> Services:
@@ -59,6 +61,7 @@ def default_services() -> Services:
         store=VectorStore(),
         storage=get_storage(),
         llm=llm,
+        reranker=load_reranker(),  # loaded once at start-up, shared by all requests
     )
 
 
@@ -115,7 +118,7 @@ def create_app(services_factory=default_services) -> FastAPI:
                                 "LLM is not configured on the server (LLM_API_KEY missing).")
         try:
             result = answer_question(svc.store, svc.llm, body.document_id,
-                                     body.question, top_k=body.top_k)
+                                     body.question, top_k=body.top_k, reranker=svc.reranker)
         except LLMError as exc:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
@@ -124,7 +127,8 @@ def create_app(services_factory=default_services) -> FastAPI:
             question=body.question,
             answer=result.answer,
             sources=[SourceReference(chunk_id=s.chunk_id, page=s.page, text=s.text,
-                                     score=s.score) for s in result.sources],
+                                     score=s.score, rerank_score=s.rerank_score)
+                     for s in result.sources],
             mock=False,
         )
 

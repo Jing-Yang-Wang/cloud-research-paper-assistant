@@ -32,6 +32,7 @@ class SearchResult:
     page: int
     text: str
     score: float  # cosine similarity in [0, 1] for this model, higher = more relevant
+    rerank_score: float | None = None  # cross-encoder relevance (app/reranker.py); None = not reranked
 
 
 def local_embedding_function(model_dir: str = config.EMBEDDING_MODEL_DIR) -> ONNXMiniLM_L6_V2:
