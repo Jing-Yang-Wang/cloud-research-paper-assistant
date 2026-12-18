@@ -13,6 +13,7 @@ The application combines an AI-powered backend, a web frontend, and cloud infras
 - PDF upload and text extraction
 - Document chunking and local embedding generation
 - Semantic retrieval using ChromaDB
+- Local Cross-Encoder reranking using ONNX Runtime
 - RAG-based question answering using Google Gemini
 - Multilingual question support
 - Document-grounded answer generation
@@ -34,8 +35,11 @@ flowchart TD
     H --> I[ChromaDB]
     D --> J[Question Processing]
     J --> I
-    I --> K[Relevant Document Chunks]
-    K --> L[Google Gemini]
+    I --> K[Vector Retrieval - Top 10]
+    K --> M[Cross-Encoder Reranker]
+    M --> N[Selected Top 4 Chunks]
+    K -->|Reranker unavailable| N
+    N --> L[Google Gemini]
     L --> D
 ```
 
@@ -67,6 +71,7 @@ flowchart TD
 | Backend | Python, FastAPI |
 | Language Model | Google Gemini |
 | Vector Database | ChromaDB |
+| Reranking | Cross-Encoder, ONNX Runtime |
 | Object Storage | Amazon S3 |
 | Cloud Computing | Amazon EC2 |
 | Reverse Proxy | Nginx |
@@ -118,6 +123,12 @@ The application requires appropriate Python dependencies, Gemini API access, AWS
 
 API keys, credentials, Terraform state files, and local runtime data must not be committed to the repository.
 
+## Final Project Presentation
+
+The final project presentation summarizes the system architecture, cloud infrastructure, RAG pipeline, reranker integration, testing results, engineering trade-offs, and future improvements.
+
+- [Final Project Presentation (PDF)](Cloud%20Research%20Paper%20Assistant.pdf)
+
 ## Testing and Validation
 
 The application was evaluated through automated backend testing, manual functional testing, cloud infrastructure validation, and final end-to-end integration testing.
@@ -136,9 +147,9 @@ The initial manual functional evaluation used a synthetic three-page research pa
 | Handling missing information | Passed |
 | Correction of incorrect assumptions | Passed |
 
-### Final Integration Testing
+### Initial Cloud Integration Testing
 
-Final integration validation was completed on December 4, 2026.
+Initial cloud integration validation was completed on December 4, 2026.
 
 | Test Scenario | Result |
 |---|---|
@@ -163,6 +174,31 @@ These results validate the tested academic MVP workflows but do not establish pr
 
 Detailed test procedures, results, and known issues are documented in [Integration Testing](docs/integration-testing.md).
 
+### Final Reranker Integration Testing
+
+Final reranker integration and cloud validation were completed on December 17, 2026.
+
+| Test Scenario | Result |
+|---|---|
+| Backend automated tests | 81/81 Passed |
+| Python dependency compatibility | Passed |
+| Reranker deployment on AWS EC2 | Passed |
+| Backend and Nginx service health | Passed |
+| Frontend reranker score presentation | Passed |
+| Cloud source code consistency | 15/15 Matched |
+| Backend requirements.txt consistency | Matched |
+| Selected end-to-end demo questions | 4/4 Answered Correctly |
+
+SHA-256 verification confirmed that all 12 backend Python source files, three frontend source files, and the backend requirements.txt were identical between the local project and the deployed EC2 application.
+
+The Cross-Encoder reranker was successfully integrated into the existing CPU-based EC2 deployment without changing the Terraform infrastructure.
+
+The frontend displays reranker relevance scores when available and falls back to vector similarity scores otherwise. These scores are not calibrated probabilities of answer correctness.
+
+The four selected demonstration questions covered AWS storage, secret management, numerical information retrieval, and handling missing information.
+
+These results demonstrate successful integration under the tested single-user conditions. They do not establish comprehensive retrieval accuracy, citation accuracy, or production-scale performance.
+
 ## Team Contributions
 
 ### Hairui Dou - Backend and AI
@@ -173,6 +209,8 @@ Detailed test procedures, results, and known issues are documented in [Integrati
 - Local embedding generation
 - ChromaDB integration
 - Semantic retrieval
+- Cross-Encoder reranker implementation and backend integration
+- Reranker fallback mechanism and automated testing
 - RAG answer generation
 - Gemini API integration
 - Multilingual question processing
@@ -194,6 +232,9 @@ Detailed test procedures, results, and known issues are documented in [Integrati
 - Dependency compatibility troubleshooting
 - Deployment consistency and reproducibility verification
 - Integration testing documentation
+- Reranker deployment and validation on AWS EC2
+- Frontend integration of reranker relevance scores
+- Cloud resource monitoring and final deployment consistency verification
 
 ## Known Limitations
 
@@ -206,6 +247,9 @@ The current implementation is designed as a functional academic MVP.
 - Answer grounding requires further systematic evaluation.
 - Infrastructure provisioning is managed through Terraform, but application deployment still includes manual steps.
 - Concurrent multi-user workloads and large-scale performance have not been comprehensively evaluated.
+- Reranker relevance scores are not calibrated probabilities of answer correctness.
+- The local reranker increases CPU and memory requirements, leaving limited memory headroom on the current EC2 instance.
+- Reranking effectiveness and latency improvements have not been systematically benchmarked.
 
 The application is suitable for controlled academic demonstrations rather than unrestricted public or production use.
 

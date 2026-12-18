@@ -644,3 +644,191 @@ The Cloud Research Paper Assistant successfully passed the final integration and
 The application demonstrates the successful integration of cloud infrastructure, object storage, AI-powered document processing, semantic retrieval, and a web-based user interface.
 
 The verified system is suitable for a controlled academic project demonstration, subject to the documented limitations.
+
+## 16. Final Reranker Integration and Cloud Validation
+
+**Date:** December 17, 2026
+
+Following the initial cloud integration completed on December 4, 2026, a local Cross-Encoder reranker was introduced to improve document retrieval relevance before answer generation.
+
+The updated application was deployed and evaluated on the existing AWS EC2 infrastructure.
+
+### 16.1 Reranker Integration
+
+The reranker uses the multilingual `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` model with ONNX Runtime for local CPU-based inference.
+
+The updated retrieval workflow consists of:
+
+1. Retrieving the top 10 candidate chunks from ChromaDB by default.
+2. Evaluating candidate relevance using the Cross-Encoder reranker.
+3. Selecting the top four ranked chunks by default.
+4. Providing the selected context to Google Gemini.
+5. Returning the generated answer and structured source references.
+
+If the reranker is unavailable or encounters an inference error, the application falls back to the original vector retrieval order.
+
+The frontend displays reranker relevance scores when available and vector similarity scores otherwise.
+
+These scores represent retrieval relevance rather than calibrated probabilities of answer correctness.
+
+### 16.2 Backend Testing and Dependency Compatibility
+
+The updated backend dependencies were installed in the local Python environment.
+
+Dependency compatibility was verified using:
+
+    python -m pip check
+
+The complete backend test suite was executed using:
+
+    python -m pytest -q
+
+| Validation Item | Result |
+|---|---|
+| Local dependency compatibility | PASS |
+| Backend automated tests | 81/81 PASS |
+| Failed tests | 0 |
+| Test warnings | 5 |
+| Test execution time | 6.36 seconds |
+
+The automated test suite increased from 66 to 81 tests following the reranker integration.
+
+Dependency compatibility was also verified in the existing EC2 Python environment.
+
+### 16.3 AWS Cloud Deployment
+
+The updated backend and frontend were packaged locally and transferred to EC2 through the private Amazon S3 deployment bucket.
+
+The deployment process included:
+
+- Backing up the existing backend and frontend files.
+- Uploading updated application archives to Amazon S3.
+- Downloading the deployment archives using the EC2 instance role.
+- Updating the backend source files and dependency manifest.
+- Verifying Python dependency compatibility.
+- Restarting the backend systemd service.
+- Updating the frontend files served by Nginx.
+- Verifying application health and browser accessibility.
+
+The existing environment configuration, persistent document data, and secret management configuration were preserved.
+
+Both the backend and Nginx services remained operational during subsequent application testing.
+
+The backend health endpoint returned:
+
+    {"status":"ok","mock":false,"version":"0.1.0"}
+
+No changes to the Terraform infrastructure or EC2 instance type were required.
+
+### 16.4 Cloud Resource Observations
+
+The reranker was deployed on the existing t3.small EC2 instance with approximately 2 GiB of RAM, 2 GiB of configured swap, and a 20 GiB EBS volume.
+
+| Resource | Before Update | After Reranker Startup | During Subsequent Testing |
+|---|---:|---:|---:|
+| Used system memory | 330 MiB | 1.1 GiB | 1.5 GiB |
+| Available memory | 1.4 GiB | 597 MiB | 207 MiB |
+| Swap usage | 0 | 0 | 1.0 MiB |
+
+Additional observations:
+
+- Reranker model cache: approximately 466 MiB.
+- EBS utilization increased from approximately 29% to 32% after deployment.
+- Backend service memory usage was approximately 1.35 GiB during a subsequent observation.
+- The backend service reported zero automatic restarts at the time of inspection.
+
+The existing EC2 instance successfully supported the tested single-user workflow without an infrastructure upgrade.
+
+However, the reranker introduced additional resource requirements and reduced available memory headroom.
+
+These measurements are point-in-time observations rather than peak resource measurements or controlled performance benchmarks.
+
+### 16.5 End-to-End Demonstration Testing
+
+The deployed application was accessed through AWS Systems Manager port forwarding.
+
+A synthetic five-page research report was uploaded and processed through the web interface.
+
+Four representative questions were selected for the recorded final demonstration.
+
+| Test Question | Expected Information | Top Source Reranker Score | Result |
+|---|---|---:|---|
+| Which AWS service is used to store the original uploaded PDF files? | Amazon S3 | 99.8% | PASS |
+| Where is the Gemini API key stored, and how is it retrieved by the backend? | Parameter Store SecureString, retrieved during backend startup | 99.3% | PASS |
+| How many backend tests initially failed, and how did the team resolve the issue? | 24 failures resolved through OpenTelemetry dependency compatibility fixes | 98.5% | PASS |
+| What is the exact annual operating cost of this system? | The report does not provide an exact annual operating cost | 2.4% | PASS |
+
+All four selected questions received correct document-grounded answers with appropriate supporting page references.
+
+The numerical testing question also demonstrated an improvement in source ordering: the directly relevant evidence moved from the second position in the previous vector retrieval results to the first position after reranking.
+
+The annual operating cost question demonstrated that the application could correctly identify an explicit statement that the requested information was not provided, even when the reranker relevance score was relatively low.
+
+The selected demonstration results do not represent a comprehensive accuracy evaluation.
+
+Additional exploratory questions revealed limitations in broad architectural summarization and AI-generated page citations.
+
+### 16.6 Final Deployment Consistency
+
+SHA-256 checksums were calculated for the local application files and compared against the corresponding deployed files on AWS EC2.
+
+| Component | Files Verified | Result |
+|---|---:|---|
+| Backend Python source files | 12 | MATCH |
+| Frontend HTML | 1 | MATCH |
+| Frontend CSS | 1 | MATCH |
+| Frontend JavaScript | 1 | MATCH |
+| Application source files subtotal | 15 | MATCH |
+| Backend requirements.txt | 1 | MATCH |
+| Total verified files | 16 | MATCH |
+
+All 15 application source files and the backend dependency manifest matched exactly between the local project and the deployed EC2 application.
+
+This verification confirms file-level deployment consistency for the specified files.
+
+It does not establish complete equivalence of every server configuration, runtime dependency, model artifact, or operating system component.
+
+### 16.7 Final Validation Summary
+
+| Test Scenario | Result |
+|---|---|
+| Backend automated testing | PASS - 81/81 |
+| Local dependency compatibility | PASS |
+| EC2 dependency compatibility | PASS |
+| Reranker cloud deployment | PASS |
+| Backend service health | PASS |
+| Nginx service health | PASS |
+| PDF upload and processing | PASS |
+| Reranker-enabled question answering | PASS |
+| Frontend reranker score presentation | PASS |
+| Application source code consistency | PASS - 15/15 |
+| Backend dependency manifest consistency | PASS - 1/1 |
+| Selected final demonstration questions | PASS - 4/4 |
+
+### 16.8 Engineering Trade-offs and Remaining Limitations
+
+The local ONNX-based reranker was successfully integrated without requiring a GPU instance or additional cloud infrastructure.
+
+This approach preserves the simplicity of the existing academic MVP architecture while introducing a second-stage relevance evaluation mechanism.
+
+The following limitations remain:
+
+- Reranker relevance scores are not calibrated probabilities of answer correctness.
+- Low relevance scores do not necessarily indicate that an answer is incorrect.
+- Broad questions may require evidence distributed across more document chunks.
+- AI-generated page citations may occasionally be inaccurate.
+- The reranker increases local computational and memory requirements.
+- Available memory headroom on the current EC2 instance is limited.
+- Retrieval accuracy and latency have not been systematically benchmarked.
+- Concurrent multi-user workloads have not been comprehensively evaluated.
+- The application remains a single-instance academic MVP without production-level authentication, HTTPS, or high availability.
+
+### 16.9 Final Project Conclusion
+
+The final Cloud Research Paper Assistant successfully integrates AWS cloud infrastructure, Terraform-managed resources, PDF processing, semantic retrieval, local Cross-Encoder reranking, Google Gemini answer generation, and a browser-based user interface.
+
+The December 17 validation confirmed 81 passing backend tests, exact consistency across 15 application source files and one dependency manifest, and successful completion of four selected end-to-end demonstration questions.
+
+The project demonstrates a functional cloud-based research assistant and an iterative engineering process involving implementation, deployment, testing, troubleshooting, and refinement.
+
+The final application is suitable for controlled academic demonstrations, subject to the documented limitations.
