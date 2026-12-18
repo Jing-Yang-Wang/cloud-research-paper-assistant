@@ -264,8 +264,14 @@ function renderAnswer(data) {
                 `Source ${index + 1} · Page ${source.page}`;
 
             const score = document.createElement("p");
-            score.textContent =
-                `Relevance score: ${(source.score * 100).toFixed(1)}%`;
+
+            if (Number.isFinite(source.rerank_score)) {
+                score.textContent =
+                    `Reranker relevance: ${(source.rerank_score * 100).toFixed(1)}%`;
+            } else {
+                score.textContent =
+                    `Vector similarity: ${(source.score * 100).toFixed(1)}%`;
+            }
 
             const content = document.createElement("p");
             content.textContent = source.text;
